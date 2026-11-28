@@ -17,7 +17,7 @@ import {
 
 import type {
   CalendarFilter,
-  CalendarFilterActionLabels,
+  CalendarFilterLabels,
   CalendarFilterConfiguration,
   CalendarFilterSelection,
   CalendarFilterState,
@@ -57,7 +57,7 @@ export class CalendarFilterElement extends LitElement {
 
   private filterState: CalendarFilterState | null = null;
 
-  private filterLabels: CalendarFilterActionLabels | null = null;
+  private filterLabels: CalendarFilterLabels | null = null;
 
   private filterLoadError = false;
 
@@ -85,7 +85,7 @@ export class CalendarFilterElement extends LitElement {
       <link rel="stylesheet" href="${new URL('../../Css/calendar-filter.css', import.meta.url).href}">
 
       <div class="xima-calendar-filter">
-        <xima-calendar-filter-toolbar></xima-calendar-filter-toolbar>
+        <xima-calendar-filter-toolbar .labels=${this.filterLabels}></xima-calendar-filter-toolbar>
 
         <div class="xima-calendar-filter__body">
           ${this.filterConfiguration === null
@@ -93,12 +93,17 @@ export class CalendarFilterElement extends LitElement {
             : Object.values(this.filterConfiguration).map((filter) => this.renderFilter(filter))}
         </div>
 
-        <section
-          class="xima-calendar-filter__mini-calendar"
-          aria-label="Mini calendar"
-        >
-          <xima-calendar-filter-mini-calendar .firstDay=${this.firstDay}></xima-calendar-filter-mini-calendar>
-        </section>
+        ${this.filterLabels === null ? nothing : html`
+          <section
+            class="xima-calendar-filter__mini-calendar"
+            aria-label=${this.filterLabels.miniCalendar}
+          >
+            <xima-calendar-filter-mini-calendar
+              .firstDay=${this.firstDay}
+              .labels=${this.filterLabels}
+            ></xima-calendar-filter-mini-calendar>
+          </section>
+        `}
       </div>
     `;
   }
