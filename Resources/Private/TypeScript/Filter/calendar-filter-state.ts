@@ -8,6 +8,7 @@ export type CalendarFilterItem = {
 
 export type TreeFilterItem = CalendarFilterItem & {
   parentUid: string | number | null;
+  hasOwnEntries: boolean;
 };
 
 export type TreeCalendarFilter = {
@@ -50,6 +51,7 @@ export type CalendarFilterResponse = {
   success: boolean;
   filters: CalendarFilterConfiguration;
   filterColors: Record<string, Record<string, string>>;
+  firstDay: string;
   colorSource: string;
   state: CalendarFilterState;
   labels: CalendarFilterLabels;

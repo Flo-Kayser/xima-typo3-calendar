@@ -12,7 +12,8 @@ All notable changes to this extension are documented here. The format follows
   and gets a filter sidebar as navigation component: a mini calendar, a category tree, status
   and record type. Appointments are coloured by category (fixed colours via `filterColors`),
   styled by status, marked when canceled, and carry the record type's icon; the sidebar doubles
-  as legend. View, filters and sidebar sections are remembered per backend user. See
+  as legend, with parent categories that have no events of their own in grey. View, filters and
+  sidebar sections are remembered per backend user. See
   [Calendar Module](Documentation/BackendModule.md).
 - **Creating records from the calendar.** Click or drag over days or time slots, or use the new
   *New Event* / *New Event Appointment* buttons, pick the calendar and the dates, and the native
@@ -22,8 +23,8 @@ All notable changes to this extension are documented here. The format follows
   type); without any, the module offers no creation. See
   [Access Control](Documentation/AccessControl.md#creating-records-in-the-calendar-module).
 - **Page TSconfig for the calendar module** under `mod.tx_ximatypo3calendar`: `filterOrder`,
-  `tooltipOrder`, `weekViewGrid` (`timeSlotMinutes`, `scrollStartTime`), `eventAppearance`
-  (`iconSource`, `appearanceSource`, `colorSource`), `filterColors` and `newEvent`
+  `tooltipOrder`, `calendar.firstDay`, `weekViewGrid` (`timeSlotMinutes`, `scrollStartTime`),
+  `eventAppearance` (`iconSource`, `appearanceSource`, `colorSource`), `filterColors` and `newEvent`
   (`interaction.enableClick|enableDrag`, `defaults.startTime|endTime|allDay|recordType`). See
   [Calendar Module → Page TSconfig](Documentation/BackendModule.md#page-tsconfig).
 - **Choosing the event of a new appointment in the creation modal.** A search field finds events

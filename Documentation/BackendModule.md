@@ -23,7 +23,7 @@ and these filters:
 
 | Identifier | Filter | Notes |
 |------------|--------|-------|
-| `categories` | Category tree | Only categories used by events, plus their parents. Selecting a category includes its children. Supports colour coding. |
+| `categories` | Category tree | Only categories used by events, plus their parents. Selecting a category includes its children. Supports colour coding; while it is the `colorSource`, parents without events of their own are grey unless `filterColors` sets their colour. |
 | `statuses` | Status (*Draft*, *Review*, *Rejected*, *Live*, *Canceled*) | Drives the appearance of an appointment: hatched for draft, dashed for review, outlined for rejected, a marker for canceled. |
 | `recordTypes` | Event record type | Only shown when more than one record type is available on the pages holding a calendar (resolved like in the record form). Drives the icon. |
 
@@ -79,6 +79,8 @@ mod.tx_ximatypo3calendar {
     filterOrder = recordTypes, categories, statuses
     tooltipOrder = recordTypes, categories, statuses, location
 
+    calendar.firstDay = monday
+
     weekViewGrid {
         timeSlotMinutes = 15
         scrollStartTime = 07:00
@@ -110,6 +112,7 @@ mod.tx_ximatypo3calendar {
 |--------|--------|--------------------------------|
 | `filterOrder` | Comma-separated filter identifiers. Only listed filters are shown in the sidebar, in this order. | none: a filter that isn't listed (or referenced by `eventAppearance`) is not shown |
 | `tooltipOrder` | Comma-separated filter identifiers, plus `location`. Only listed entries are shown in the tooltip, in this order. | none |
+| `calendar.firstDay` | English weekday name: `sunday`, `monday`, `tuesday`, `wednesday`, `thursday`, `friday` or `saturday` | `monday` |
 | `weekViewGrid.timeSlotMinutes` | `15`, `30` or `60` | `15` |
 | `weekViewGrid.scrollStartTime` | Initial scroll position of the week view, `HH:MM` or `HH:MM:SS` | `08:00` |
 | `eventAppearance.iconSource` | Filter identifier whose item icon is shown on the appointment | `recordTypes` |
