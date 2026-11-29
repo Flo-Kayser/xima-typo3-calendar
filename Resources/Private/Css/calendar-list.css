@@ -1,4 +1,4 @@
-#xima-calendar-mount .ec-list {
+#xima-calendar-mount .ec.ec-list {
     --xima-calendar-list-highlight-bg: color-mix(in srgb, var(--typo3-state-default-bg), var(--typo3-component-color) 12%);
     --xima-calendar-list-highlight-strong-bg: color-mix(in srgb, var(--typo3-state-default-bg), var(--typo3-component-color) 18%);
     min-block-size: 0;

@@ -71,6 +71,7 @@ export const createCalendarListScrollController = (
                     onEventClick,
                     onEventTooltip,
                 );
+                hoverSync.refresh();
                 scrollCalendarListToRelevantDate({
                     container,
                     viewStart: currentViewStart,

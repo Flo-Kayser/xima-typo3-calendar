@@ -14,6 +14,7 @@ const getDateKey = (day: HTMLElement): string | null => (
 
 export type CalendarListHoverSync = {
     viewChanged(viewType: string): void;
+    refresh(): void;
     destroy(): void;
 };
 
@@ -77,6 +78,12 @@ export const createCalendarListHoverSync = (container: HTMLElement): CalendarLis
             enabled = viewType.startsWith('list');
             if (!enabled) {
                 clearHoveredRow();
+            }
+        },
+
+        refresh(): void {
+            if (enabled) {
+                updateHoveredRow(container.querySelector('.ec-day:hover') ?? container.ownerDocument.activeElement);
             }
         },
 
