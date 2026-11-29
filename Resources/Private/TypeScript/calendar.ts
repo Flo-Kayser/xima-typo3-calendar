@@ -6,6 +6,7 @@ import {createCalendarCreationController} from './Event/calendar-event-creation'
 import {createCalendarDetailsController} from './Event/calendar-details';
 import {createCalendarInteractionController} from './Interaction/calendar-interaction';
 import {createCalendarListScrollController} from './Interaction/calendar-list-scroll-controller';
+import {createCalendarListNavigation, type CalendarListNavigation} from './Interaction/calendar-list-navigation';
 import {readCalendarConfig, type Typo3TopWindow} from './Configuration/calendar-runtime-config';
 import type {CalendarFilterConfiguration, CalendarFilterSelection} from './Filter/calendar-filter-state';
 import {createCalendarFilterSync} from './Filter/calendar-filter-sync';
@@ -95,6 +96,7 @@ DocumentService.ready().then(async () => {
     );
 
     const creationController = createCalendarCreationController(container, calendarConfig);
+    let listNavigation: CalendarListNavigation | null = null;
     let currentView = calendarConfig.initialView;
     const persistCalendarView = (view: string): void => {
         if (view === currentView) {
@@ -175,6 +177,7 @@ DocumentService.ready().then(async () => {
                 detailsController.datesSet();
                 persistCalendarView(view.type);
                 listScrollController.viewChanged(view);
+                listNavigation?.viewChanged(view.type, view.currentStart);
                 publishMainCalendarDate();
             },
             select: enableDragNewEvent ? creationController.select : undefined,
@@ -207,6 +210,18 @@ DocumentService.ready().then(async () => {
             eventClick: detailsController.eventClick,
         },
     );
+
+    listNavigation = createCalendarListNavigation(
+        container,
+        {
+            previous: getCalendarLanguageLabel('calendar.previousMonth'),
+            next: getCalendarLanguageLabel('calendar.nextMonth'),
+        },
+        calendarConfig.locale,
+        () => ec.prev(),
+        () => ec.next(),
+    );
+    listNavigation.viewChanged(ec.getView().type, ec.getView().currentStart);
 
     refetchEvents = () => ec.refetchEvents();
     const miniCalendarSync = createCalendarMiniCalendarSync(ec, filterWindow, {
@@ -244,6 +259,8 @@ DocumentService.ready().then(async () => {
         interactionController.destroy();
         eventTooltip.destroy();
         listScrollController.destroy();
+        listNavigation?.destroy();
+        listNavigation = null;
         calendarCleanups.delete(container);
         await destroyCalendar(ec);
     };

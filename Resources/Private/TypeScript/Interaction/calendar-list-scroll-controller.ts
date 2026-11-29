@@ -5,6 +5,7 @@ import {
 } from '../Rendering/calendar-list-multi-day';
 import type {CalendarEventRenderer} from '../Rendering/calendar-event-renderer';
 import {scrollCalendarListToRelevantDate} from './calendar-list-scroll';
+import {createCalendarListHoverSync} from './calendar-list-hover-sync';
 
 type CalendarListView = {
     type: string;
@@ -30,6 +31,7 @@ export const createCalendarListScrollController = (
     let requestedDate: Date | null = null;
     let scrollFrame: number | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    const hoverSync = createCalendarListHoverSync(container);
 
     const observeListSize = (): void => {
         resizeObserver?.disconnect();
@@ -69,6 +71,7 @@ export const createCalendarListScrollController = (
                     onEventClick,
                     onEventTooltip,
                 );
+                hoverSync.refresh();
                 scrollCalendarListToRelevantDate({
                     container,
                     viewStart: currentViewStart,
@@ -83,6 +86,7 @@ export const createCalendarListScrollController = (
         viewChanged(view): void {
             currentViewType = view.type;
             currentViewStart = view.currentStart;
+            hoverSync.viewChanged(view.type);
             // Keep the selected date until its month is left: the first pass may only see the
             // previous range's events.
             if (
@@ -124,6 +128,7 @@ export const createCalendarListScrollController = (
 
         destroy(): void {
             resizeObserver?.disconnect();
+            hoverSync.destroy();
             if (scrollFrame !== null) {
                 window.cancelAnimationFrame(scrollFrame);
                 scrollFrame = null;

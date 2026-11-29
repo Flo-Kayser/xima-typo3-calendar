@@ -2,6 +2,7 @@ import {contentToText, type CalendarEventData} from './calendar-event-data';
 import {createCalendarListLayout} from './calendar-list-layout';
 import type {CalendarEventRenderer} from './calendar-event-renderer';
 import {getCalendarLanguageLabel} from '../Services/calendar-language';
+import {formatLocalCalendarDate} from '../Filter/Services/calendar-date-utils';
 
 const startOfDay = (date: Date): Date => {
     const result = new Date(date);
@@ -82,6 +83,7 @@ export const renderCalendarListMultiDayEvents = (
         label.className = 'xima-calendar-list__multi-day-day';
         const date = new Date(monthStart);
         date.setDate(date.getDate() + day);
+        row.dataset.ximaCalendarDate = formatLocalCalendarDate(date);
         if (date.getTime() === today.getTime()) {
             row.classList.add('xima-calendar-list__multi-day-grid-row--today');
         }
