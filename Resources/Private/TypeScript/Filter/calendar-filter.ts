@@ -52,6 +52,7 @@ export class CalendarFilterElement extends LitElement {
 
   private filterColors: ColorOverrides = {};
 
+  private firstDay = 'monday';
   private colorSource = '';
 
   private filterState: CalendarFilterState | null = null;
@@ -96,7 +97,10 @@ export class CalendarFilterElement extends LitElement {
             class="xima-calendar-filter__mini-calendar"
             aria-label=${this.filterLabels.miniCalendar}
           >
-            <xima-calendar-filter-mini-calendar .labels=${this.filterLabels}></xima-calendar-filter-mini-calendar>
+            <xima-calendar-filter-mini-calendar
+              .firstDay=${this.firstDay}
+              .labels=${this.filterLabels}
+            ></xima-calendar-filter-mini-calendar>
           </section>
         `}
       </div>
@@ -217,6 +221,7 @@ export class CalendarFilterElement extends LitElement {
 
       this.filterConfiguration = data.filters;
       this.filterColors = data.filterColors;
+      this.firstDay = data.firstDay;
       this.colorSource = data.colorSource;
       this.filterState = data.state;
       this.filterLabels = data.labels;
