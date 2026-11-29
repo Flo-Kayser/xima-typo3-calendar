@@ -20,6 +20,7 @@ export type CalendarListHoverSync = {
 
 export const createCalendarListHoverSync = (container: HTMLElement): CalendarListHoverSync => {
     let currentRow: HTMLElement | null = null;
+    let activeDay: HTMLElement | null = null;
     let enabled = false;
 
     const clearHoveredRow = (): void => {
@@ -29,7 +30,8 @@ export const createCalendarListHoverSync = (container: HTMLElement): CalendarLis
 
     const updateHoveredRow = (target: EventTarget | null): void => {
         const day = getDayElement(target);
-        const dateKey = day ? getDateKey(day) : null;
+        activeDay = day && container.contains(day) ? day : null;
+        const dateKey = activeDay ? getDateKey(activeDay) : null;
         const nextRow = dateKey
             ? container.querySelector<HTMLElement>(`[data-xima-calendar-date="${CSS.escape(dateKey)}"]`)
             : null;
@@ -60,8 +62,10 @@ export const createCalendarListHoverSync = (container: HTMLElement): CalendarLis
             return;
         }
 
-        if (!relatedDay) {
-            clearHoveredRow();
+        if (!relatedDay || !container.contains(relatedDay)) {
+            updateHoveredRow(event.type === 'pointerout'
+                ? container.ownerDocument.activeElement
+                : container.querySelector('.ec-day:hover'));
             return;
         }
 
@@ -77,13 +81,13 @@ export const createCalendarListHoverSync = (container: HTMLElement): CalendarLis
         viewChanged(viewType): void {
             enabled = viewType.startsWith('list');
             if (!enabled) {
-                clearHoveredRow();
+                updateHoveredRow(null);
             }
         },
 
         refresh(): void {
             if (enabled) {
-                updateHoveredRow(container.querySelector('.ec-day:hover') ?? container.ownerDocument.activeElement);
+                updateHoveredRow(activeDay);
             }
         },
 
@@ -92,7 +96,7 @@ export const createCalendarListHoverSync = (container: HTMLElement): CalendarLis
             container.removeEventListener('pointerout', handleLeave);
             container.removeEventListener('focusin', handleEnter);
             container.removeEventListener('focusout', handleLeave);
-            clearHoveredRow();
+            updateHoveredRow(null);
         },
     };
 };
