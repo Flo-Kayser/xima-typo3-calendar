@@ -353,6 +353,64 @@ final class EventWorkflowGuardHookTest extends AbstractCalendarFunctionalTestCas
         self::assertSame('Moved to noon', $this->appointmentField(self::OWN_LIVE_APPOINTMENT, 'title'));
     }
 
+    /** @return array<string, array{array<string, int|string>}> */
+    public static function fileReferenceChanges(): array
+    {
+        return [
+            'title' => [['title' => 'Changed live image']],
+            'file swapped' => [['uid_local' => 2]],
+            'moved to another event' => [['uid_foreign' => self::OWN_DRAFT]],
+            'moved to a page' => [['tablenames' => 'pages', 'uid_foreign' => 2, 'fieldname' => 'media']],
+        ];
+    }
+
+    /**
+     * @param array<string, int|string> $change
+     */
+    #[Test]
+    #[DataProvider('fileReferenceChanges')]
+    public function anEditorCannotChangeTheFilesOfALiveEventInItsReadOnlyForm(array $change): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->setUpBackendUser(self::EDITOR);
+        $stored = $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 1);
+
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::OWN_LIVE => ['files' => '1', 'appointments' => (string)self::OWN_LIVE_APPOINTMENT]],
+            self::FILE_REFERENCE_TABLE => [1 => $change + [
+                'uid_local' => 1,
+                'tablenames' => self::TABLE_EVENT,
+                'uid_foreign' => self::OWN_LIVE,
+                'fieldname' => 'files',
+                'title' => 'Live image',
+            ]],
+            self::TABLE_ENTRY => [self::OWN_LIVE_APPOINTMENT => ['title' => 'Moved to noon']],
+        ]);
+
+        self::assertSame($stored, $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 1));
+        self::assertSame('Moved to noon', $this->appointmentField(self::OWN_LIVE_APPOINTMENT, 'title'));
+        self::assertRefusalLogged($dataHandler);
+    }
+
+    /**
+     * Core may still skip a record after the guard looked at it, e.g. for a language the user
+     * lacks. Imports and scheduler tasks run later saves with the same hook instance.
+     */
+    #[Test]
+    public function aRecordSkippedByCoreDoesNotAffectALaterSave(): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->getConnectionPool()->getConnectionForTable('be_groups')->update('be_groups', ['allowed_languages' => '1'], ['uid' => 11]);
+        $this->setUpBackendUser(self::EDITOR);
+        $this->process([self::FILE_REFERENCE_TABLE => [1 => ['title' => 'Live image']]]);
+
+        $this->setUpBackendUser(self::ADMIN);
+        $dataHandler = $this->process([self::FILE_REFERENCE_TABLE => [1 => ['title' => 'Changed by an administrator']]]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('Changed by an administrator', $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 1)['title']);
+    }
+
     #[Test]
     public function theGuardLeavesFileReferencesOfOtherTablesAlone(): void
     {
@@ -734,12 +792,14 @@ final class EventWorkflowGuardHookTest extends AbstractCalendarFunctionalTestCas
             'is_writable' => 1,
             'configuration' => '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><T3FlexForms><data><sheet index="sDEF"><language index="lDEF"><field index="basePath"><value index="vDEF">fileadmin/</value></field><field index="pathType"><value index="vDEF">relative</value></field></language></sheet></data></T3FlexForms>',
         ]);
-        $this->getConnectionPool()->getConnectionForTable('sys_file')->insert('sys_file', [
-            'uid' => 1,
-            'storage' => 1,
-            'identifier' => '/image.png',
-            'name' => 'image.png',
-        ]);
+        foreach ([1 => 'image.png', 2 => 'other-image.png'] as $uid => $name) {
+            $this->getConnectionPool()->getConnectionForTable('sys_file')->insert('sys_file', [
+                'uid' => $uid,
+                'storage' => 1,
+                'identifier' => '/' . $name,
+                'name' => $name,
+            ]);
+        }
         $references = $this->getConnectionPool()->getConnectionForTable(self::FILE_REFERENCE_TABLE);
         foreach ([1 => [self::OWN_LIVE, 'Live image'], 2 => [self::OWN_DRAFT, 'Draft image']] as $uid => [$eventUid, $title]) {
             $references->insert(self::FILE_REFERENCE_TABLE, [
