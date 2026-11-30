@@ -328,6 +328,52 @@ final class EventWorkflowGuardHookTest extends AbstractCalendarFunctionalTestCas
         self::assertRefusalLogged($deleting);
     }
 
+    /**
+     * The read-only form of a live event resubmits its file references unchanged.
+     */
+    #[Test]
+    public function anEditorMaySaveTheReadOnlyFormOfALiveEventWithItsFiles(): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->setUpBackendUser(self::EDITOR);
+
+        $dataHandler = $this->process([
+            self::TABLE_EVENT => [self::OWN_LIVE => ['files' => '1', 'appointments' => (string)self::OWN_LIVE_APPOINTMENT]],
+            self::FILE_REFERENCE_TABLE => [1 => [
+                'uid_local' => 1,
+                'tablenames' => self::TABLE_EVENT,
+                'uid_foreign' => self::OWN_LIVE,
+                'fieldname' => 'files',
+                'title' => 'Live image',
+            ]],
+            self::TABLE_ENTRY => [self::OWN_LIVE_APPOINTMENT => ['title' => 'Moved to noon']],
+        ]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('Moved to noon', $this->appointmentField(self::OWN_LIVE_APPOINTMENT, 'title'));
+    }
+
+    #[Test]
+    public function theGuardLeavesFileReferencesOfOtherTablesAlone(): void
+    {
+        $this->givenFileReferencesOnOwnLiveAndOwnDraft();
+        $this->getConnectionPool()->getConnectionForTable(self::FILE_REFERENCE_TABLE)->insert(self::FILE_REFERENCE_TABLE, [
+            'uid' => 3,
+            'pid' => 2,
+            'uid_local' => 1,
+            'uid_foreign' => 2,
+            'tablenames' => 'pages',
+            'fieldname' => 'media',
+            'title' => 'Page image',
+        ]);
+        $this->setUpBackendUser(self::EDITOR);
+
+        $dataHandler = $this->process([self::FILE_REFERENCE_TABLE => [3 => ['title' => 'Changed page image']]]);
+
+        self::assertSame([], $dataHandler->errorLog);
+        self::assertSame('Changed page image', $this->fetchRawRecord(self::FILE_REFERENCE_TABLE, 3)['title']);
+    }
+
     #[Test]
     public function anEditorCannotAttachAFileToALiveEvent(): void
     {
