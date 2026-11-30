@@ -6,15 +6,58 @@ All notable changes to this extension are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.0.0] - TBD
+
+### Breaking changes / Upgrade
+
+- **Database compare.** The appointment `type` column is now defined as
+  `varchar(255) default 'inPerson' not null`. Run *Admin Tools → Maintenance → Analyze Database
+  Structure* after the update. `EventAppointment::$type` is stored as a string now; `getType()`
+  and `setType()` keep returning and taking `EventAppointmentType`.
+- **Event workflow enforced server-side.** Editors without `publish_live_events` lose actions
+  that the backend UI hid but DataHandler and the status endpoint accepted: they change the
+  status of their own events only (draft and review), cannot change live events apart from
+  their appointments, cannot set `owner_be_user`, and cannot write events hidden from them.
+  Copies always start as *Draft* owned by the copying user, for publishers too. Inform these
+  editors before the update; publishing, unpublishing, rejecting and reassigning stay with
+  publishers. Details under *Fixed* below and in
+  [Access Control](Documentation/AccessControl.md#event-workflow).
+- **Frontend API collections are live-only.** On a site with `tca_api.apiPrefix`, collection
+  requests return `LIVE` events and their appointments only, even with a backend session, and
+  leave out exempted record types. If an internal client relies on the preview in collections,
+  list its resources in the site setting `xima_typo3_calendar.internalApiResources`
+  (comma-separated, e.g. `appointments`). See
+  [Access Control](Documentation/AccessControl.md#frontend-api-visibility).
+- **`xtc:backend.canPublishLiveEvents()` removed.** Replace it with
+  `{xtc:backend.eventStatusItems(event: row)}`. It takes the raw event row and returns the
+  current status plus every status the user may set; a single item means no transition is
+  allowed. See [Extending](Documentation/Extending.md#fluid-viewhelpers).
+- **Calendar feed `end` is exclusive.** Both feeds (backend module and `type=1778227923`) end
+  all-day appointments at midnight after their last day, and `extendedProps.recordType` is the
+  event's record type, no longer the appointment's. Adjust consumers that derive the last day
+  from `end` or read the appointment's record type from `recordType`. See
+  [Calendar Feed](Documentation/CalendarFeed.md).
+- **Module CSS moved** from `Resources/Public/JavaScript/calendar.css` to
+  `Resources/Public/Css/calendar.css`. Update direct includes of the old file.
+- **Event Calendar v5 in the calendar module.** Its DOM is CSS Grid based; selectors of the old
+  version such as `.ec-days` are gone. Rework custom styles of the backend module, see
+  [Calendar Module → Styling the module](Documentation/BackendModule.md#styling-the-module).
+- **Event title is required** in the record form. Existing events without a title can only be
+  saved once a title is entered. Find them with
+  `SELECT uid, pid FROM tx_ximatypo3calendar_domain_model_event WHERE title = '' AND deleted = 0;`
+
 ### Added
 
 - **Calendar module as a planning surface.** The *Calendar* backend module fills the viewport
   and gets a filter sidebar as navigation component: a mini calendar, a category tree, status
   and record type. Appointments are coloured by category (fixed colours via `filterColors`),
   styled by status, marked when canceled, and carry the record type's icon; the sidebar doubles
-  as legend, with parent categories that have no events of their own in grey. View, filters and
-  sidebar sections are remembered per backend user. See
-  [Calendar Module](Documentation/BackendModule.md).
+  as legend for the tree that `eventAppearance.colorSource` points to, with parent categories
+  that have no events of their own in grey. The mini calendar follows the month, week and list
+  views; the list view has previous/next month navigation. View, filters and sidebar sections
+  are remembered per backend user. See [Calendar Module](Documentation/BackendModule.md).
+- **Opening an appointment from the calendar.** Clicking an appointment in the calendar module
+  opens its event on the *Appointments* tab with only that appointment expanded.
 - **Creating records from the calendar.** Click or drag over days or time slots, or use the new
   *New Event* / *New Event Appointment* buttons, pick the calendar and the dates, and the native
   record form opens prefilled. Nothing is stored until the editor saves. The record lands on the
@@ -39,22 +82,6 @@ All notable changes to this extension are documented here. The format follows
   [Extending → Calendar module filters](Documentation/Extending.md#calendar-module-filters).
 - The calendar feed entries carry `extendedProps.filterValues`, see
   [Calendar Feed](Documentation/CalendarFeed.md).
-- **Dashboard preset.** A *Calendar* preset with all calendar widgets, selectable when adding
-  a dashboard and assignable to new users via `options.dashboard.dashboardPresetsForNewUsers`.
-- **Calendar export.** Appointments and whole events can be taken into a visitor's own
-  calendar as an RFC 5545 `.ics` download; Google and Outlook deep links accompany it wherever
-  the export covers a single appointment, since those services compose one entry. New
-  `.ics` routes on the event detail plugin, a `CalendarExportService` returning the links as
-  data, and an `exportLinks` ViewHelper — so a Fluid site and an API-driven frontend both get
-  them without reimplementing date handling. See [Calendar Export](Documentation/Ics.md).
-- **Location tree.** Locations get a *Parent location* field, picked from a tree in the
-  backend form, so venues can be nested (city → building → room). `Location::getParent()`
-  exposes it to Extbase.
-- Test suite: 75 unit and 147 functional tests, with coverage reporting to Codecov.
-- Documentation set — [Access Control](Documentation/AccessControl.md),
-  [Notifications](Documentation/Notifications.md), [Calendar Feed](Documentation/CalendarFeed.md),
-  [Extending](Documentation/Extending.md) — and a [CONTRIBUTING](CONTRIBUTING.md) guide covering
-  local setup, tests, static analysis, and the asset build.
 
 ### Changed
 
@@ -62,12 +89,13 @@ All notable changes to this extension are documented here. The format follows
   `publish_live_events` can create, edit and delete the appointments of every event they can
   see, including live ones (inline in the event form, in the appointment form and in the
   calendar module), so the dates of running events stay current without a publisher. The rest
-  of the live event stays read-only. Subscribers of live-edit notifications receive
+  of the live event stays read-only; saving its read-only form passes as long as only the
+  appointments change, and changed dates or cancellations are marked as modified
+  (`modified_date`, `modified_fields`). Subscribers of live-edit notifications receive
   `EventLiveNotification` for these changes: one mail per event and save, listing every
   changed field and appointment change together. See
   [Access Control](Documentation/AccessControl.md#appointments) and
   [Notifications](Documentation/Notifications.md#transitions).
-
 - **Frontend API collections are live-only.** On a site with `tca_api.apiPrefix`, API
   collection requests now return `LIVE` events (and their appointments) only, even with a
   backend session, and no longer include
@@ -76,35 +104,28 @@ All notable changes to this extension are documented here. The format follows
   `xima_typo3_calendar.internalApiResources` keep the preview rules for their collections too;
   anonymous requests never see draft, review or rejected events. See
   [Access Control](Documentation/AccessControl.md#frontend-api-visibility).
-- **Upgrade: Event Calendar v5 in the calendar module.** The module now uses
-  `@event-calendar/core` v5 (`createCalendar()`, bundled `DayGrid`, `TimeGrid`, `List` and
-  `Interaction` plugins). Its DOM is CSS Grid based; selectors of the old version such as
-  `.ec-days` are gone. This only matters if you style the backend module yourself.
-- **Upgrade: calendar feed.** Both feeds (backend module and `type=1778227923`) now send an
-  exclusive `end`: all-day appointments end at midnight after their last day instead of
+- **Event Calendar v5 in the calendar module.** The module now uses `@event-calendar/core` v5
+  (`createCalendar()`, bundled `DayGrid`, `TimeGrid`, `List` and `Interaction` plugins).
+- **Calendar feed.** Both feeds (backend module and `type=1778227923`) now send an exclusive
+  `end`: all-day appointments end at midnight after their last day instead of
   `start + 30 minutes` or the stored end. `extendedProps.recordType` is the record type of the
   event, no longer the appointment's. See [Calendar Feed](Documentation/CalendarFeed.md).
-- **Upgrade: CSS path.** The module CSS moved from `Resources/Public/JavaScript/calendar.css`
-  to `Resources/Public/Css/calendar.css`. Update direct includes of the old file.
-- **Upgrade: event title is required** in the record form. Existing events without a title
-  can only be saved once a title is entered.
+- **CSS path.** The module CSS moved from `Resources/Public/JavaScript/calendar.css` to
+  `Resources/Public/Css/calendar.css`.
+- **Event title is required** in the record form.
 - `CalendarApi` (the `type=1778227923` feed) dispatches `BuildCalendarEntriesQueryEvent`,
   `ApplyCalendarFilterEvent` and `CalendarEntrySerializationEvent` too, so listeners for the
   calendar module filters also shape that feed.
 - The calendar module's controls, notifications, tooltip and filter sidebar take their labels
   from `locallang_mod_calendar.xlf` instead of hardcoded English/German strings, so every
-  backend language with a translation is supported.
-
-- The event `status` column is nullable and defaults to `NULL`, so a custom record type that
-  does not show the status field stores no status. New events of a record type that shows it
-  still start as *Draft*. Existing rows keep their value; set it to `NULL` in the consuming
-  project for record types without a status. See
-  [Extending](Documentation/Extending.md#custom-event-record-types).
-
+  backend language with a translation is supported. The canceled marker in event titles is
+  derived from the localized *Canceled* label.
+- The module assets ship as the minified production build; source maps are no longer shipped.
 - Documented that deleting an event storage page follows TYPO3's page and table permissions,
   not the event workflow, and deletes live events with it (except `editlock` events for
   non-admins). See
   [Access Control](Documentation/AccessControl.md#page-operations).
+- Security issues are reported to the TYPO3 Security Team, see [SECURITY](SECURITY.md).
 
 ### Fixed
 
@@ -131,12 +152,57 @@ All notable changes to this extension are documented here. The format follows
     read-only when there is none. The status endpoint answers 403 for refused transitions and
     for events the user cannot see.
   See [Access Control](Documentation/AccessControl.md#event-workflow).
+- Frontend plugins failed on appointments with an empty `type` (rows written by SQL, imports or
+  QueryBuilder). Empty or unknown values are read as *In person*, and the column defaults to
+  `inPerson`.
+- The frontend detail view printed a hardcoded English *Canceled* for canceled appointments; the
+  label is translated now.
+
+### Removed
+
+- `ViewHelpers\Backend\CanPublishLiveEventsViewHelper` (`xtc:backend.canPublishLiveEvents()`).
+  The publish permission alone no longer tells which statuses a user may set on an event; use
+  `xtc:backend.eventStatusItems(event: …)` instead, see
+  [Extending](Documentation/Extending.md#fluid-viewhelpers).
+
+## [2.6.2] - 2026-10-13 and earlier
+
+Changes from 2.0.0 to 2.6.2, collected before this changelog was split per release.
+
+### Added
+
+- **Dashboard preset.** A *Calendar* preset with all calendar widgets, selectable when adding
+  a dashboard and assignable to new users via `options.dashboard.dashboardPresetsForNewUsers`.
+- **Calendar export.** Appointments and whole events can be taken into a visitor's own
+  calendar as an RFC 5545 `.ics` download; Google and Outlook deep links accompany it wherever
+  the export covers a single appointment, since those services compose one entry. New
+  `.ics` routes on the event detail plugin, a `CalendarExportService` returning the links as
+  data, and an `exportLinks` ViewHelper — so a Fluid site and an API-driven frontend both get
+  them without reimplementing date handling. See [Calendar Export](Documentation/Ics.md).
+- **Location tree.** Locations get a *Parent location* field, picked from a tree in the
+  backend form, so venues can be nested (city → building → room). `Location::getParent()`
+  exposes it to Extbase.
+- Test suite: 75 unit and 147 functional tests, with coverage reporting to Codecov.
+- Documentation set — [Access Control](Documentation/AccessControl.md),
+  [Notifications](Documentation/Notifications.md), [Calendar Feed](Documentation/CalendarFeed.md),
+  [Extending](Documentation/Extending.md) — and a [CONTRIBUTING](CONTRIBUTING.md) guide covering
+  local setup, tests, static analysis, and the asset build.
+
+### Changed
+
+- The event `status` column is nullable and defaults to `NULL`, so a custom record type that
+  does not show the status field stores no status. New events of a record type that shows it
+  still start as *Draft*. Existing rows keep their value; set it to `NULL` in the consuming
+  project for record types without a status. See
+  [Extending](Documentation/Extending.md#custom-event-record-types).
+
+### Fixed
 
 - Appointments written through DataHandler in a **frontend** request (e.g. by an API creating
   events for website users) were stored with `event = 0` (#52). Sorting the inline children by
   `start_date` re-reads them through the enforced entry restriction, which hides an appointment
   that has no event yet. The event and entry restrictions now stand aside while DataHandler
-  processes a write; who may write is checked by DataHandler and the event workflow guard.
+  processes a write; who may write is checked before DataHandler runs.
 - Backend users viewing an event or appointment in the **frontend** were answered with a 404
   whenever the event was not `LIVE`. The frontend branch of the restrictions only ever knew about
   frontend users, so neither the `view_all_events` permission nor event ownership via
@@ -154,7 +220,6 @@ All notable changes to this extension are documented here. The format follows
   events. It does, and the workflow notifications depend on it. Deduplication is per DataHandler
   run, not request-wide.
 - Restriction test isolation, and wider restriction coverage.
-
 - The **ready-to-publish events** dashboard widget grouped by the event uid while selecting the
   appointment date from the joined table. On MySQL 5.7+ defaults (`ONLY_FULL_GROUP_BY`) the query
   threw and the widget broke; elsewhere it reported an arbitrary appointment's date. It now
@@ -165,11 +230,6 @@ All notable changes to this extension are documented here. The format follows
   excluded from the change diff, resolved per table from TCA `ctrl`.
 
 ### Removed
-
-- `ViewHelpers\Backend\CanPublishLiveEventsViewHelper` (`xtc:backend.canPublishLiveEvents()`).
-  The publish permission alone no longer tells which statuses a user may set on an event; use
-  `xtc:backend.eventStatusItems(event: …)` instead, see
-  [Extending](Documentation/Extending.md#fluid-viewhelpers).
 
 - `EventRepository::findPublished()` and `findLatest()`, which matched a non-existent `type`
   field and had no callers, together with the unreachable `Event/Latest.html` template — no
