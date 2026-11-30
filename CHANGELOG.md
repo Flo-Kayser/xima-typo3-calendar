@@ -6,7 +6,7 @@ All notable changes to this extension are documented here. The format follows
 
 ## [Unreleased]
 
-## [3.0.0] - TBD
+## [3.0.0] - 2026-11-30
 
 ### Breaking changes / Upgrade
 
@@ -152,6 +152,10 @@ All notable changes to this extension are documented here. The format follows
     read-only when there is none. The status endpoint answers 403 for refused transitions and
     for events the user cannot see.
   See [Access Control](Documentation/AccessControl.md#event-workflow).
+- The DataHandler hooks no longer carry per-save state into later DataHandler runs of the same
+  process (CLI commands, imports, scheduler tasks) (#109). One event status change no longer
+  disables live-edit tracking for every later save, and a record that core skipped no longer
+  stays read-only, even for admins.
 - Frontend plugins failed on appointments with an empty `type` (rows written by SQL, imports or
   QueryBuilder). Empty or unknown values are read as *In person*, and the column defaults to
   `inPerson`.
