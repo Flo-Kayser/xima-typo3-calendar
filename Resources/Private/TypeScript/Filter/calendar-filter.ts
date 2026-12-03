@@ -50,6 +50,8 @@ export const navigationComponentName =
 export class CalendarFilterElement extends LitElement {
   private filterConfiguration: CalendarFilterConfiguration | null = null;
 
+  private appointmentSearchUrl = '';
+
   private filterColors: ColorOverrides = {};
 
   private firstDay = 'monday';
@@ -84,7 +86,10 @@ export class CalendarFilterElement extends LitElement {
       <link rel="stylesheet" href="${new URL('../../Css/calendar-filter.css', import.meta.url).href}">
 
       <div class="xima-calendar-filter">
-        <xima-calendar-filter-toolbar .labels=${this.filterLabels}></xima-calendar-filter-toolbar>
+        <xima-calendar-filter-toolbar
+          .labels=${this.filterLabels}
+          .appointmentSearchUrl=${this.appointmentSearchUrl}
+        ></xima-calendar-filter-toolbar>
 
         <div class="xima-calendar-filter__body">
           ${this.filterConfiguration === null
@@ -222,6 +227,7 @@ export class CalendarFilterElement extends LitElement {
       this.filterConfiguration = data.filters;
       this.filterColors = data.filterColors;
       this.firstDay = data.firstDay;
+      this.appointmentSearchUrl = data.appointmentSearchUrl;
       this.colorSource = data.colorSource;
       this.filterState = data.state;
       this.filterLabels = data.labels;

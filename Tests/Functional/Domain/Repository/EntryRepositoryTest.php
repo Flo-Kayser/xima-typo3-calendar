@@ -114,6 +114,24 @@ final class EntryRepositoryTest extends AbstractCalendarFunctionalTestCase
         self::assertSame([2], array_map('intval', array_column($rows, 'uid')));
     }
 
+    #[Test]
+    public function backendCalendarEntriesCanBeSearchedByAppointmentOrEventTitle(): void
+    {
+        $repository = $this->get(EntryRepository::class);
+
+        $rows = $repository->searchBackendCalendarEntries('Live appointment');
+        self::assertSame([1], array_map('intval', array_column($rows, 'uid')));
+
+        $rows = $repository->searchBackendCalendarEntries('Draft event');
+        self::assertSame([2], array_map('intval', array_column($rows, 'uid')));
+    }
+
+    #[Test]
+    public function emptyBackendAppointmentSearchReturnsNoResults(): void
+    {
+        self::assertSame([], $this->get(EntryRepository::class)->searchBackendCalendarEntries('  '));
+    }
+
     /**
      * @return iterable<string, array{int, string}>
      */

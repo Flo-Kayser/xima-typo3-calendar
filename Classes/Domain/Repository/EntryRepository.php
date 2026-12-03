@@ -13,6 +13,7 @@ use Xima\XimaTypo3Calendar\Event\BuildCalendarEntriesQueryEvent;
 class EntryRepository extends Repository
 {
     private const TABLE = 'tx_ximatypo3calendar_domain_model_entry';
+    private const LAST_SUPPORTED_TIMESTAMP = 253402300799;
 
     public function __construct(
         private readonly ConnectionPool $connectionPool,
@@ -70,6 +71,7 @@ class EntryRepository extends Repository
         array $calendarUids = [],
         int $languageId = 0,
         array $filters = [],
+        ?string $searchTerm = null,
     ): array {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::TABLE);
         $entryEndDateExpression = 'COALESCE(NULLIF('
@@ -118,6 +120,17 @@ class EntryRepository extends Repository
             );
         }
 
+        $searchTerm = trim((string)$searchTerm);
+        if ($searchTerm !== '') {
+            $searchParameter = $queryBuilder->createNamedParameter(
+                '%' . $queryBuilder->escapeLikeWildcards($searchTerm) . '%',
+            );
+            $queryBuilder->andWhere($queryBuilder->expr()->or(
+                $queryBuilder->expr()->like('e.title', $searchParameter),
+                $queryBuilder->expr()->like('v.title', $searchParameter),
+            ));
+        }
+
         $buildEvent = new BuildCalendarEntriesQueryEvent(
             queryBuilder: $queryBuilder,
             languageId: $languageId,
@@ -137,5 +150,54 @@ class EntryRepository extends Repository
         $queryBuilder = $event->getQueryBuilder();
 
         return $queryBuilder->executeQuery()->fetchAllAssociative();
+    }
+
+    /**
+     * Returns all matching backend appointments, independent of the visible calendar range.
+     * Upcoming appointments are sorted first, while past appointments remain at the bottom.
+     *
+     * @param int[] $calendarUids
+     * @param array<string, mixed> $filters
+     * @throws Exception
+     */
+    public function searchBackendCalendarEntries(
+        string $searchTerm,
+        array $calendarUids = [],
+        int $languageId = 0,
+        array $filters = [],
+    ): array {
+        $searchTerm = trim($searchTerm);
+        if ($searchTerm === '') {
+            return [];
+        }
+
+        $rows = $this->getBackendCalendarEntries(
+            0,
+            self::LAST_SUPPORTED_TIMESTAMP,
+            $calendarUids,
+            $languageId,
+            $filters,
+            $searchTerm,
+        );
+        $now = time();
+
+        usort($rows, static function (array $left, array $right) use ($now): int {
+            $leftStart = (int)($left['start_date'] ?? 0);
+            $rightStart = (int)($right['start_date'] ?? 0);
+            $leftEnd = (int)($left['end_date'] ?? 0) ?: $leftStart;
+            $rightEnd = (int)($right['end_date'] ?? 0) ?: $rightStart;
+            $leftPast = $leftEnd < $now;
+            $rightPast = $rightEnd < $now;
+
+            if ($leftPast !== $rightPast) {
+                return $leftPast <=> $rightPast;
+            }
+
+            return $leftPast
+                ? $rightStart <=> $leftStart
+                : $leftStart <=> $rightStart;
+        });
+
+        return $rows;
     }
 }
