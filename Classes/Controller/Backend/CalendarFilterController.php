@@ -32,6 +32,7 @@ final class CalendarFilterController
             'filters' => $this->filterService->getFilters($request, $pageId),
             'filterColors' => $this->pageConfigurationService->getFilterColors($request),
             'firstDay' => $this->pageConfigurationService->getFirstDay($request),
+            'locale' => $GLOBALS['LANG']->getLocale()?->getName() ?? 'en',
             'appointmentSearchUrl' => (string)$this->backendUriBuilder->buildUriFromRoute(
                 'ajax_xima_calendar_appointment_search',
             ),

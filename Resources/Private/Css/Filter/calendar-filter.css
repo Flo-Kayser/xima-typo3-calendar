@@ -74,7 +74,7 @@ white-space: nowrap;
 .tree-toolbar__suggestion-date,
 .tree-toolbar__suggestions-empty {
 color: color-mix(in srgb, var(--typo3-component-color) 65%, transparent);
-font-size: 0.8rem;
+font-size: 0.65rem;
 }
 
 .tree-toolbar__suggestion--past {

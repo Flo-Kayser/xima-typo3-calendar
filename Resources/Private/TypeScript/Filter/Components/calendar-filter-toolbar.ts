@@ -30,33 +30,109 @@ const getPlainText = (value: CalendarEventData['title']): string => {
   return element.content.textContent?.trim() ?? '';
 };
 
+const parseAppointmentDate = (
+  value: CalendarEventData['start'],
+): Date | null => {
+  if (!value) {
+    return null;
+  }
+
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const createDateFormatter = (
+  locale: string,
+  allDay: boolean,
+): Intl.DateTimeFormat => {
+  const normalizedLocale = locale.replace('_', '-').split('.')[0] || 'en';
+  const isGerman = normalizedLocale.toLowerCase().startsWith('de');
+  const options: Intl.DateTimeFormatOptions = isGerman
+    ? {day: '2-digit', month: '2-digit', year: 'numeric'}
+    : {dateStyle: 'short'};
+
+  if (!allDay) {
+    if (isGerman) {
+      options.hour = '2-digit';
+      options.minute = '2-digit';
+      options.hourCycle = 'h23';
+    } else {
+      options.timeStyle = 'short';
+    }
+  }
+
+  try {
+    return new Intl.DateTimeFormat(normalizedLocale, options);
+  } catch {
+    return new Intl.DateTimeFormat('en', options);
+  }
+};
+
+const createTimeFormatter = (locale: string): Intl.DateTimeFormat => {
+  const normalizedLocale = locale.replace('_', '-').split('.')[0] || 'en';
+  const isGerman = normalizedLocale.toLowerCase().startsWith('de');
+  const options: Intl.DateTimeFormatOptions = isGerman
+    ? {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}
+    : {timeStyle: 'short'};
+
+  try {
+    return new Intl.DateTimeFormat(normalizedLocale, options);
+  } catch {
+    return new Intl.DateTimeFormat('en', options);
+  }
+};
+
+const isSameCalendarDay = (left: Date, right: Date): boolean => (
+  left.getFullYear() === right.getFullYear()
+  && left.getMonth() === right.getMonth()
+  && left.getDate() === right.getDate()
+);
+
 const formatAppointmentDate = (
-  start: CalendarEventData['start'],
+  appointment: CalendarEventData,
+  locale: string,
 ): string => {
+  const start = parseAppointmentDate(appointment.start);
   if (!start) {
     return '';
   }
 
-  const date = start instanceof Date ? start : new Date(start);
-  if (Number.isNaN(date.getTime())) {
-    return '';
+  const formatter = createDateFormatter(locale, appointment.allDay === true);
+  const startLabel = formatter.format(start);
+  const end = parseAppointmentDate(appointment.end);
+  if (!end) {
+    return startLabel;
   }
 
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date);
+  if (appointment.allDay === true) {
+    end.setDate(end.getDate() - 1);
+  }
+
+  if (appointment.allDay !== true && isSameCalendarDay(start, end)) {
+    const dateLabel = createDateFormatter(locale, true).format(start);
+    const timeFormatter = createTimeFormatter(locale);
+
+    return `${dateLabel}, ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`;
+  }
+
+  const endLabel = formatter.format(end);
+
+  return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 };
 
 export class CalendarFilterToolbar extends LitElement {
   static properties = {
     labels: {attribute: false},
     appointmentSearchUrl: {attribute: false},
+    locale: {attribute: false},
   };
 
   public labels: CalendarFilterLabels | null = null;
 
   public appointmentSearchUrl = '';
+
+  public locale = 'en';
 
   private appointments: CalendarEventData[] = [];
 
@@ -111,13 +187,16 @@ export class CalendarFilterToolbar extends LitElement {
               role="combobox"
               aria-autocomplete="list"
               aria-controls="xima-calendar-appointment-suggestions"
-              aria-expanded=${hasSearchTerm}
+              aria-expanded=${hasSearchTerm && !this.searchLoading}
+              aria-activedescendant=${this.activeResultIndex >= 0
+                ? this.getSuggestionId(this.activeResultIndex)
+                : nothing}
               .value=${this.searchTerm}
               @input=${this.handleSearchInput}
               @keydown=${this.handleSearchKeydown}
             />
 
-            ${hasSearchTerm ? this.renderSuggestions() : nothing}
+            ${hasSearchTerm && !this.searchLoading ? this.renderSuggestions() : nothing}
           </div>
         </div>
       </div>
@@ -132,6 +211,7 @@ export class CalendarFilterToolbar extends LitElement {
         id="xima-calendar-appointment-suggestions"
         class="tree-toolbar__suggestions"
         role="listbox"
+        aria-busy=${this.searchLoading}
       >
         ${this.searchLoading
           ? nothing
@@ -139,7 +219,7 @@ export class CalendarFilterToolbar extends LitElement {
           ? results.map((appointment, index) => this.renderSuggestion(appointment, index))
           : html`
             <div class="tree-toolbar__suggestions-empty">
-              ${this.labels?.searchNoResults ?? 'No appointments found'}
+              ${this.labels?.searchNoResults ?? nothing}
             </div>
           `}
       </div>
@@ -147,13 +227,11 @@ export class CalendarFilterToolbar extends LitElement {
   }
 
   private getSearchResults(): CalendarEventData[] {
-    const searchTerm = this.searchTerm.trim().toLocaleLowerCase();
-    if (!searchTerm) {
+    if (!this.searchTerm.trim()) {
       return [];
     }
 
-    return this.appointments
-      .filter(appointment => getPlainText(appointment.title).toLocaleLowerCase().includes(searchTerm));
+    return this.appointments;
   }
 
   private renderSuggestion(
@@ -161,12 +239,13 @@ export class CalendarFilterToolbar extends LitElement {
     index: number,
   ): unknown {
     const title = getPlainText(appointment.title) || 'Untitled appointment';
-    const date = formatAppointmentDate(appointment.start);
+    const date = formatAppointmentDate(appointment, this.locale);
     const isPast = this.isPastAppointment(appointment);
 
     return html`
       <button
         type="button"
+        id=${this.getSuggestionId(index)}
         class=${isPast
           ? 'tree-toolbar__suggestion tree-toolbar__suggestion--past'
           : 'tree-toolbar__suggestion'}
@@ -181,6 +260,10 @@ export class CalendarFilterToolbar extends LitElement {
           : nothing}
       </button>
     `;
+  }
+
+  private getSuggestionId(index: number): string {
+    return `xima-calendar-appointment-suggestion-${index}`;
   }
 
   private handleSearchInput = (event: Event): void => {

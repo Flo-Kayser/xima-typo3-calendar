@@ -57,6 +57,7 @@ export type CalendarFilterResponse = {
   filters: CalendarFilterConfiguration;
   filterColors: Record<string, Record<string, string>>;
   firstDay: string;
+  locale: string;
   appointmentSearchUrl: string;
   colorSource: string;
   state: CalendarFilterState;

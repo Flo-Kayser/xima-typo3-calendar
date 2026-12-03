@@ -38,7 +38,6 @@ type Typo3TopWindow = Window & {
         filterOptionsUrl?: string;
         filterStateUrl?: string;
         filterColors?: ColorOverrides;
-        locale?: string;
       };
     };
   };
@@ -51,6 +50,8 @@ export class CalendarFilterElement extends LitElement {
   private filterConfiguration: CalendarFilterConfiguration | null = null;
 
   private appointmentSearchUrl = '';
+
+  private locale = 'en';
 
   private filterColors: ColorOverrides = {};
 
@@ -89,6 +90,7 @@ export class CalendarFilterElement extends LitElement {
         <xima-calendar-filter-toolbar
           .labels=${this.filterLabels}
           .appointmentSearchUrl=${this.appointmentSearchUrl}
+          .locale=${this.locale}
         ></xima-calendar-filter-toolbar>
 
         <div class="xima-calendar-filter__body">
@@ -227,6 +229,7 @@ export class CalendarFilterElement extends LitElement {
       this.filterConfiguration = data.filters;
       this.filterColors = data.filterColors;
       this.firstDay = data.firstDay;
+      this.locale = data.locale;
       this.appointmentSearchUrl = data.appointmentSearchUrl;
       this.colorSource = data.colorSource;
       this.filterState = data.state;
