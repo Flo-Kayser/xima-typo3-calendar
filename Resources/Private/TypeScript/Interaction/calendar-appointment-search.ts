@@ -12,7 +12,9 @@ type CalendarAppointmentSearchOptions = {
 };
 
 export type CalendarAppointmentSearchController = {
+    datesSet: () => void;
     eventDidMount: (event: CalendarEventData, element: HTMLElement) => void;
+    eventsLoaded: (events: CalendarEventData[]) => void;
     handleSelection: (event: Event) => void;
     destroy: () => void;
 };
@@ -29,8 +31,12 @@ export const createCalendarAppointmentSearchController = ({
 }: CalendarAppointmentSearchOptions): CalendarAppointmentSearchController => {
     let destroyed = false;
     let pendingAppointmentId: string | null = null;
+    let waitingForViewChange = false;
+    let viewEventsLoaded = true;
     let highlightedElement: HTMLElement | null = null;
     let highlightTimeout: number | null = null;
+    let pendingEventsCheck: number | null = null;
+    let pendingFocusFrame: number | null = null;
 
     const isVisible = (element: HTMLElement): boolean => {
         const style = window.getComputedStyle(element);
@@ -52,6 +58,49 @@ export const createCalendarAppointmentSearchController = ({
             ?? matchingElements[0]
             ?? fallback;
     };
+
+    const focusMountedPendingAppointment = (): void => {
+        if (destroyed || pendingAppointmentId === null || waitingForViewChange || !viewEventsLoaded) {
+            return;
+        }
+
+        const matchingElements = Array.from(
+            container.querySelectorAll<HTMLElement>('[data-xima-event-id]'),
+        ).filter(candidate => candidate.dataset.ximaEventId === pendingAppointmentId);
+        const listView = calendar.getView().type.startsWith('list');
+        const element = matchingElements.find(candidate => (
+            !candidate.classList.contains('xima-calendar-list__multi-day-source')
+            && isVisible(candidate)
+        )) ?? (listView ? null : matchingElements.find(isVisible));
+        const event = calendar.getEventById(pendingAppointmentId);
+
+        if (element && event) {
+            focusPendingAppointment(event, element);
+        }
+    };
+
+    const schedulePendingAppointmentFocus = (): void => {
+        if (pendingFocusFrame !== null) {
+            window.cancelAnimationFrame(pendingFocusFrame);
+        }
+
+        pendingFocusFrame = window.requestAnimationFrame(() => {
+            pendingFocusFrame = window.requestAnimationFrame(() => {
+                pendingFocusFrame = null;
+                focusMountedPendingAppointment();
+            });
+        });
+    };
+
+    const isDateInCurrentView = (date: Date): boolean => {
+        const view = calendar.getView();
+
+        return date >= view.currentStart && date < view.currentEnd;
+    };
+
+    const isValidDate = (date: Date | null): date is Date => (
+        date !== null && !Number.isNaN(date.getTime())
+    );
 
     const openMorePopup = (event: CalendarEventData): boolean => {
         if (calendar.getView().type !== 'dayGridMonth' || !event.start) {
@@ -197,12 +246,27 @@ export const createCalendarAppointmentSearchController = ({
         const start = selection.start instanceof Date
             ? selection.start
             : selection.start ? new Date(selection.start) : null;
+        const listView = calendar.getView().type.startsWith('list');
+        const waitsForViewChange = isValidDate(start) && !isDateInCurrentView(start);
+        waitingForViewChange = waitsForViewChange;
+        if (waitsForViewChange) {
+            viewEventsLoaded = false;
+        }
 
         if (start && !Number.isNaN(start.getTime())) {
-            if (calendar.getView().type.startsWith('list')) {
+            if (listView) {
                 listScrollController.scrollToDate(start);
             }
             calendar.gotoDate(start);
+        }
+
+        if (waitsForViewChange) {
+            return;
+        }
+
+        if (listView) {
+            schedulePendingAppointmentFocus();
+            return;
         }
 
         const element = Array.from(
@@ -215,17 +279,62 @@ export const createCalendarAppointmentSearchController = ({
         }
     };
 
+    const checkPendingAppointment = (events: CalendarEventData[]): void => {
+        viewEventsLoaded = true;
+        if (pendingEventsCheck !== null) {
+            window.cancelAnimationFrame(pendingEventsCheck);
+        }
+
+        schedulePendingAppointmentFocus();
+
+        pendingEventsCheck = window.requestAnimationFrame(() => {
+            pendingEventsCheck = window.requestAnimationFrame(() => {
+                pendingEventsCheck = null;
+                if (
+                    pendingAppointmentId !== null
+                    && !waitingForViewChange
+                    && !events.some(event => String(event.id) === pendingAppointmentId)
+                ) {
+                    pendingAppointmentId = null;
+                }
+            });
+        });
+    };
+
     return {
+        datesSet: (): void => {
+            if (!waitingForViewChange) {
+                return;
+            }
+
+            waitingForViewChange = false;
+            viewEventsLoaded = false;
+            schedulePendingAppointmentFocus();
+        },
         eventDidMount: (event, element): void => {
+            if (waitingForViewChange) {
+                return;
+            }
+
             focusPendingAppointment(event, element);
         },
+        eventsLoaded: checkPendingAppointment,
         handleSelection,
         destroy: (): void => {
             destroyed = true;
             pendingAppointmentId = null;
+            waitingForViewChange = false;
             if (highlightTimeout !== null) {
                 window.clearTimeout(highlightTimeout);
                 highlightTimeout = null;
+            }
+            if (pendingEventsCheck !== null) {
+                window.cancelAnimationFrame(pendingEventsCheck);
+                pendingEventsCheck = null;
+            }
+            if (pendingFocusFrame !== null) {
+                window.cancelAnimationFrame(pendingFocusFrame);
+                pendingFocusFrame = null;
             }
             highlightedElement?.classList.remove(SEARCH_TARGET_CLASS);
             highlightedElement = null;

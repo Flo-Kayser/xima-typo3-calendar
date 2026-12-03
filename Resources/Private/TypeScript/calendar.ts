@@ -183,6 +183,7 @@ DocumentService.ready().then(async () => {
                 detailsController.datesSet();
                 persistCalendarView(view.type);
                 listScrollController.viewChanged(view);
+                appointmentSearch?.datesSet();
                 listNavigation?.viewChanged(view.type, view.currentStart);
                 publishMainCalendarDate();
             },
@@ -195,6 +196,7 @@ DocumentService.ready().then(async () => {
                 onEventsLoaded: (events) => {
                     currentEvents = events;
                     listScrollController.eventsLoaded(events);
+                    appointmentSearch?.eventsLoaded(events);
                 },
             })],
             eventClassNames: ({event}: {event: CalendarEventData}) => [
