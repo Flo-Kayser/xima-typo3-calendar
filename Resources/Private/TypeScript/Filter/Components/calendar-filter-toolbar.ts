@@ -42,46 +42,19 @@ const parseAppointmentDate = (
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const createDateFormatter = (
+const createFormatter = (
   locale: string,
-  allDay: boolean,
+  options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat => {
-  const normalizedLocale = locale.replace('_', '-').split('.')[0] || 'en';
-  const isGerman = normalizedLocale.toLowerCase().startsWith('de');
-  const options: Intl.DateTimeFormatOptions = isGerman
-    ? {day: '2-digit', month: '2-digit', year: 'numeric'}
-    : {dateStyle: 'short'};
-
-  if (!allDay) {
-    if (isGerman) {
-      options.hour = '2-digit';
-      options.minute = '2-digit';
-      options.hourCycle = 'h23';
-    } else {
-      options.timeStyle = 'short';
-    }
-  }
-
   try {
-    return new Intl.DateTimeFormat(normalizedLocale, options);
+    return new Intl.DateTimeFormat(locale.replace('_', '-').split('.')[0] || 'en', options);
   } catch {
     return new Intl.DateTimeFormat('en', options);
   }
 };
 
-const createTimeFormatter = (locale: string): Intl.DateTimeFormat => {
-  const normalizedLocale = locale.replace('_', '-').split('.')[0] || 'en';
-  const isGerman = normalizedLocale.toLowerCase().startsWith('de');
-  const options: Intl.DateTimeFormatOptions = isGerman
-    ? {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}
-    : {timeStyle: 'short'};
-
-  try {
-    return new Intl.DateTimeFormat(normalizedLocale, options);
-  } catch {
-    return new Intl.DateTimeFormat('en', options);
-  }
-};
+const DATE_OPTIONS: Intl.DateTimeFormatOptions = {day: '2-digit', month: '2-digit', year: 'numeric'};
+const TIME_OPTIONS: Intl.DateTimeFormatOptions = {hour: '2-digit', minute: '2-digit'};
 
 const isSameCalendarDay = (left: Date, right: Date): boolean => (
   left.getFullYear() === right.getFullYear()
@@ -98,7 +71,10 @@ const formatAppointmentDate = (
     return '';
   }
 
-  const formatter = createDateFormatter(locale, appointment.allDay === true);
+  const formatter = createFormatter(
+    locale,
+    appointment.allDay === true ? DATE_OPTIONS : {...DATE_OPTIONS, ...TIME_OPTIONS},
+  );
   const startLabel = formatter.format(start);
   const end = parseAppointmentDate(appointment.end);
   if (!end) {
@@ -110,8 +86,8 @@ const formatAppointmentDate = (
   }
 
   if (appointment.allDay !== true && isSameCalendarDay(start, end)) {
-    const dateLabel = createDateFormatter(locale, true).format(start);
-    const timeFormatter = createTimeFormatter(locale);
+    const dateLabel = createFormatter(locale, DATE_OPTIONS).format(start);
+    const timeFormatter = createFormatter(locale, TIME_OPTIONS);
 
     return `${dateLabel}, ${timeFormatter.format(start)} – ${timeFormatter.format(end)}`;
   }
@@ -211,11 +187,8 @@ export class CalendarFilterToolbar extends LitElement {
         id="xima-calendar-appointment-suggestions"
         class="tree-toolbar__suggestions"
         role="listbox"
-        aria-busy=${this.searchLoading}
       >
-        ${this.searchLoading
-          ? nothing
-          : results.length > 0
+        ${results.length > 0
           ? results.map((appointment, index) => this.renderSuggestion(appointment, index))
           : html`
             <div class="tree-toolbar__suggestions-empty">
@@ -238,7 +211,7 @@ export class CalendarFilterToolbar extends LitElement {
     appointment: CalendarEventData,
     index: number,
   ): unknown {
-    const title = getPlainText(appointment.title) || 'Untitled appointment';
+    const title = getPlainText(appointment.title) || (this.labels?.searchUntitled ?? '');
     const date = formatAppointmentDate(appointment, this.locale);
     const isPast = this.isPastAppointment(appointment);
 

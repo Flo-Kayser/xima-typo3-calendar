@@ -70,6 +70,7 @@ export type CalendarFilterLabels = {
   deselectAllChildren: string;
   search: string;
   searchNoResults: string;
+  searchUntitled: string;
   miniCalendar: string;
   previousMonth: string;
   nextMonth: string;

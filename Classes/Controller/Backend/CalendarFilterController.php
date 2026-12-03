@@ -50,6 +50,7 @@ final class CalendarFilterController
                 ),
                 'search' => $this->getLanguageLabel('filter.search', 'Enter search term'),
                 'searchNoResults' => $this->getLanguageLabel('filter.searchNoResults', 'No appointments found'),
+                'searchUntitled' => $this->getLanguageLabel('filter.searchUntitled', 'Untitled appointment'),
                 'miniCalendar' => $this->getLanguageLabel('miniCalendar.title', 'Mini calendar'),
                 'previousMonth' => $this->getLanguageLabel('calendar.previousMonth', 'Previous month'),
                 'nextMonth' => $this->getLanguageLabel('calendar.nextMonth', 'Next month'),
