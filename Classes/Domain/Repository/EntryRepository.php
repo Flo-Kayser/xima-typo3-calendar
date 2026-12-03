@@ -9,11 +9,12 @@ use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Extbase\Persistence\Repository;
 use Xima\XimaTypo3Calendar\Event\ApplyCalendarFilterEvent;
 use Xima\XimaTypo3Calendar\Event\BuildCalendarEntriesQueryEvent;
+use Xima\XimaTypo3Calendar\Utility\CalendarFeedRequestUtility;
 
 class EntryRepository extends Repository
 {
     private const TABLE = 'tx_ximatypo3calendar_domain_model_entry';
-    private const LAST_SUPPORTED_TIMESTAMP = 253402300799;
+    private const MAX_SEARCH_RESULTS = 50;
 
     public function __construct(
         private readonly ConnectionPool $connectionPool,
@@ -149,6 +150,22 @@ class EntryRepository extends Repository
 
         $queryBuilder = $event->getQueryBuilder();
 
+        if ($searchTerm !== '') {
+            $pastExpression = $entryEndDateExpression . ' < ' . time();
+
+            $queryBuilder
+                ->addSelectLiteral(
+                    'CASE WHEN ' . $pastExpression . ' THEN 1 ELSE 0 END AS search_past',
+                    'CASE WHEN NOT (' . $pastExpression . ') THEN e.start_date ELSE 0 END AS search_upcoming_start',
+                    'CASE WHEN ' . $pastExpression . ' THEN e.start_date ELSE 0 END AS search_past_start',
+                )
+                ->orderBy('search_past', 'ASC')
+                ->addOrderBy('search_upcoming_start', 'ASC')
+                ->addOrderBy('search_past_start', 'DESC')
+                ->addOrderBy('e.uid', 'ASC')
+                ->setMaxResults(self::MAX_SEARCH_RESULTS);
+        }
+
         return $queryBuilder->executeQuery()->fetchAllAssociative();
     }
 
@@ -173,30 +190,12 @@ class EntryRepository extends Repository
 
         $rows = $this->getBackendCalendarEntries(
             0,
-            self::LAST_SUPPORTED_TIMESTAMP,
+            CalendarFeedRequestUtility::DEFAULT_END_TIMESTAMP,
             $calendarUids,
             $languageId,
             $filters,
             $searchTerm,
         );
-        $now = time();
-
-        usort($rows, static function (array $left, array $right) use ($now): int {
-            $leftStart = (int)($left['start_date'] ?? 0);
-            $rightStart = (int)($right['start_date'] ?? 0);
-            $leftEnd = (int)($left['end_date'] ?? 0) ?: $leftStart;
-            $rightEnd = (int)($right['end_date'] ?? 0) ?: $rightStart;
-            $leftPast = $leftEnd < $now;
-            $rightPast = $rightEnd < $now;
-
-            if ($leftPast !== $rightPast) {
-                return $leftPast <=> $rightPast;
-            }
-
-            return $leftPast
-                ? $rightStart <=> $leftStart
-                : $leftStart <=> $rightStart;
-        });
 
         return $rows;
     }
